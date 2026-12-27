@@ -3,6 +3,103 @@
 ;;; SPDX-License-Identifier: MIT
 #!r6rs
 
+#|
+   vendored SRFI 160 parts
+|#
+(cond-expand
+ [(srfi :160)
+  (import (srfi :160 u16))]
+ [(srfi :4)
+  (import (srfi :4))
+  (define (reverse-list->u16vector xs)
+    (let* ([width (length xs)]
+           [slots (make-u16vector width)])
+      (let loop ([k (fx- width 1)] [acc xs])
+        (if (fxnegative? k)
+            slots
+            (begin (u16vector-set! slots k (car acc))
+                   (loop (fx- k 1) (cdr acc)))))
+      slots))
+
+  (define (u16vector-empty? v)
+    (fxzero? (u16vector-length v)))
+
+  (define (u16vector-any pred? v)
+    (or (u16vector-empty? v)
+        (let ([end (u16vector-length v)])
+          (let loop ([k 0])
+            (if (fx=? k end)
+                #f
+                (or (pred? (u16vector-ref v k))
+                    (loop (fx+ k 1))))))))
+
+  (define (u16vector-index pred? v)
+    (let ([end (u16vector-length v)])
+      (let loop ([k 0])
+        (cond [(fx=? k end)
+               #f]
+              [(pred? (u16vector-ref v k))
+               k]
+              [else
+               (loop (fx+ k 1))]))))
+
+  (define (u16vector-unfold! proc vec start end ini)
+    (let loop ([i start] [seed ini])
+      (when (fx<? i end)
+        (let-values ([(x next) (proc i seed)])
+          (u16vector-set! vec i x)
+          (loop (fx+ i 1) next)))))
+
+  (define u16vector-copy!
+    (case-lambda
+      [(tgt tgt-start src)
+       (u16vector-copy! tgt tgt-start src 0 (u16vector-length src))]
+      [(tgt tgt-start src src-start)
+       (u16vector-copy! tgt tgt-start src src-start (u16vector-length src))]
+      [(tgt tgt-start src src-start src-end)
+       (let ([src-length (u16vector-length src)]
+             [tgt-length (u16vector-length tgt)])
+         (let ([adjusted-tgt-end (fx+ tgt-start (fx- src-end src-start))]
+               [unfold-with (lambda (tgt-i src-i)
+                              (values (u16vector-ref src src-i) (fx+ src-i 1)))])
+           (u16vector-unfold! unfold-with
+                              tgt
+                              tgt-start
+                              adjusted-tgt-end
+                              src-start)))]))
+
+  (define u16vector-copy
+    (case-lambda
+      [(vec)
+       (u16vector-copy vec 0 (u16vector-length vec))]
+      [(vec start)
+       (u16vector-copy vec start (u16vector-length vec))]
+      [(vec start end)
+       (let ([slots (make-u16vector (fx- end start))])
+         (u16vector-copy! slots 0 vec start end)
+         slots)]))
+
+  (define (u16vector-take v k)
+    (u16vector-copy v 0 k))
+
+  (define (u16vector-drop v k)
+    (u16vector-copy v k (u16vector-length v)))
+
+  (define (u16vector= v1 v2)
+    (let ([end (u16vector-length v1)])
+      (and
+       (fx=? end (u16vector-length v2))
+       (or (fxzero? end)
+           (let loop ([k 0])
+             (cond [(fx=? k end)
+                    #t]
+                   [(fx=? (u16vector-ref v1 k)
+                          (u16vector-ref v2 k))
+                    (loop (fx+ k 1))]
+                   [else
+                    #f]))))))])
+;;
+
 (define (char->u8-list ch)
   (bytevector->u8-list (string->utf8 (string ch))))
 
@@ -15,11 +112,6 @@
 #|
    list index setter
 |#
-(define (length=? lst len)
-  (let loop ([k 0] [lst lst])
-    (if (null? lst)
-        (fx=? k len)
-        (loop (fx+ k 1) (cdr lst)))))
 
 (define (list-set! lst k x)
   (let loop ([pool lst] [j 0])
