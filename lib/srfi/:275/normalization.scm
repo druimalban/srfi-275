@@ -42,11 +42,10 @@
       (let* ([octet (unshift-percent-encoding cd)]
              [pst (integer->char octet)])
         (cond [(char-set-contains? char-set:reserved pst)
-               (void)]
+               #f]
               [(char-set-contains? allowed-range pst)
                (u16vector-set! vec k octet)]
-              [else
-               (void)]))
+              [else #f]))
       (let ([pst (integer->char cd)])
         (unless (char-set-contains? allowed-range pst)
           (u16vector-set! vec k (shift-percent-encoding cd))))))

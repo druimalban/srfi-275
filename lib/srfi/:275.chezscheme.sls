@@ -81,22 +81,36 @@
           encode-string decode-string
           user-settable? host-settable? port-settable?
           path-settable?)
-  (import (only (chezscheme) include import record-writer format void)
-          (rnrs (6))
+  (import (only (chezscheme) import include record-writer format void open-output-string get-output-string)
+          (except (rnrs (6)) utf8->string)
           (rnrs mutable-pairs (6))
-          (srfi :0 cond-expand)
-          (only (rename (srfi :1 lists)
+          (srfi :0)
+          (only (rename (srfi :1)
                         (take list-take))
                 list= list-take car+cdr last)
-          (srfi :14 char-sets)
-          (only (srfi :13 strings)
+          (srfi :14)
+          (only (srfi :13)
                 string-fold string-fold-right
                 string-null?
                 reverse-list->string
                 string-join
-                string-any string-every))
+                string-any string-every)
+          (srfi :160 u16))
+  ;;;
+  (cond-expand
+   [(srfi :281)
+    (import (srfi :281))]
+   [else
+    (include ":275/srfi-281-shim.scm")])
+
+  (define (list-set! lst k x)
+    (let loop ([pool lst] [j 0])
+      (cond [(null? pool) (assertion-violation 'list-set! "not a valid index" k lst)]
+            [(fx=? j k)   (set-car! pool x)]
+            [else         (loop (cdr pool) (fx+ j 1))])))
 
   (include ":275/char-sets.scm")
+
   (include ":275/internal-utils.scm")
 
   (include ":275/path-internals.scm")
@@ -113,11 +127,11 @@
 
   (record-writer (record-type-descriptor $uri)
     (lambda (rec port _)
-      (display (format "<~a>" (uri->string rec)) port)))
+      (display (format "#<uri ~a>" (uri->string rec)) port)))
 
   (record-writer (record-type-descriptor $iri)
     (lambda (rec port _)
-      (display (format "<~a>" (iri->string rec)) port)))
+      (display (format "#<iri ~a>" (iri->string rec)) port)))
 
   ;;;
   ); library

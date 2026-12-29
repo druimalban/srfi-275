@@ -3,103 +3,6 @@
 ;;; SPDX-License-Identifier: MIT
 #!r6rs
 
-#|
-   vendored SRFI 160 parts
-|#
-(cond-expand
- [(srfi :160)
-  (import (srfi :160 u16))]
- [(srfi :4)
-  (import (srfi :4))
-  (define (reverse-list->u16vector xs)
-    (let* ([width (length xs)]
-           [slots (make-u16vector width)])
-      (let loop ([k (fx- width 1)] [acc xs])
-        (if (fxnegative? k)
-            slots
-            (begin (u16vector-set! slots k (car acc))
-                   (loop (fx- k 1) (cdr acc)))))
-      slots))
-
-  (define (u16vector-empty? v)
-    (fxzero? (u16vector-length v)))
-
-  (define (u16vector-any pred? v)
-    (or (u16vector-empty? v)
-        (let ([end (u16vector-length v)])
-          (let loop ([k 0])
-            (if (fx=? k end)
-                #f
-                (or (pred? (u16vector-ref v k))
-                    (loop (fx+ k 1))))))))
-
-  (define (u16vector-index pred? v)
-    (let ([end (u16vector-length v)])
-      (let loop ([k 0])
-        (cond [(fx=? k end)
-               #f]
-              [(pred? (u16vector-ref v k))
-               k]
-              [else
-               (loop (fx+ k 1))]))))
-
-  (define (u16vector-unfold! proc vec start end ini)
-    (let loop ([i start] [seed ini])
-      (when (fx<? i end)
-        (let-values ([(x next) (proc i seed)])
-          (u16vector-set! vec i x)
-          (loop (fx+ i 1) next)))))
-
-  (define u16vector-copy!
-    (case-lambda
-      [(tgt tgt-start src)
-       (u16vector-copy! tgt tgt-start src 0 (u16vector-length src))]
-      [(tgt tgt-start src src-start)
-       (u16vector-copy! tgt tgt-start src src-start (u16vector-length src))]
-      [(tgt tgt-start src src-start src-end)
-       (let ([src-length (u16vector-length src)]
-             [tgt-length (u16vector-length tgt)])
-         (let ([adjusted-tgt-end (fx+ tgt-start (fx- src-end src-start))]
-               [unfold-with (lambda (tgt-i src-i)
-                              (values (u16vector-ref src src-i) (fx+ src-i 1)))])
-           (u16vector-unfold! unfold-with
-                              tgt
-                              tgt-start
-                              adjusted-tgt-end
-                              src-start)))]))
-
-  (define u16vector-copy
-    (case-lambda
-      [(vec)
-       (u16vector-copy vec 0 (u16vector-length vec))]
-      [(vec start)
-       (u16vector-copy vec start (u16vector-length vec))]
-      [(vec start end)
-       (let ([slots (make-u16vector (fx- end start))])
-         (u16vector-copy! slots 0 vec start end)
-         slots)]))
-
-  (define (u16vector-take v k)
-    (u16vector-copy v 0 k))
-
-  (define (u16vector-drop v k)
-    (u16vector-copy v k (u16vector-length v)))
-
-  (define (u16vector= v1 v2)
-    (let ([end (u16vector-length v1)])
-      (and
-       (fx=? end (u16vector-length v2))
-       (or (fxzero? end)
-           (let loop ([k 0])
-             (cond [(fx=? k end)
-                    #t]
-                   [(fx=? (u16vector-ref v1 k)
-                          (u16vector-ref v2 k))
-                    (loop (fx+ k 1))]
-                   [else
-                    #f]))))))])
-;;
-
 (define (char->u8-list ch)
   (bytevector->u8-list (string->utf8 (string ch))))
 
@@ -112,13 +15,6 @@
 #|
    list index setter
 |#
-
-(define (list-set! lst k x)
-  (let loop ([pool lst] [j 0])
-    (cond [(null? pool) (assertion-violation 'list-set! "not a valid index" k lst)]
-          [(fx=? j k)   (set-car! pool x)]
-          [else         (loop (cdr pool) (fx+ j 1))])))
-
 (define (reverse+length lst)
   (let loop ([lst lst] [k 0] [acc '()])
     (if (null? lst)
@@ -139,23 +35,20 @@
                             (cons (car pool) (loop (cdr pool)))]))])
         (values init last))))
 
-;; FIXME: rebase on SRFI 281
 (define (raise-overlong rlist who k)
-  (guard (ex [(and (who-condition? ex)
-                   (irritants-condition? ex)
-                   (eq? (condition-who ex) 'bytevector->string))
-              (let ([irritant (and (not (null? (condition-irritants ex)))
-                                   (car (condition-irritants ex)))])
-                (error who
-                       "invalid UTF-8 encoding sequence of percent-encodings"
-                       irritant k))]
-             [else
-              (error 'raise-overlong "internal error during conversion of sequence" k)])
-    (let ([bv (reverse-u8-list->bytevector rlist)]
-          [tx (make-transcoder (utf-8-codec)
-                               (eol-style lf)
-                               (error-handling-mode raise))])
-      (bytevector->string bv tx))))
+  (guard
+    (ex [(and (unicode-decoding-error? ex)
+              (bytevector-range-condition? ex))
+         (let* ([index (fx- (bytevector-range-condition-end ex) 1)]
+                [bv (bytevector-range-condition-bytevector ex)]
+                [octet (bytevector-u8-ref bv index)])
+           (error who
+                  "invalid UTF-8 encoding in sequence of percent-encodings"
+                  octet
+                  (fx+ k index)))]
+        [else
+         (raise-continuable ex)])
+    (utf8->string (reverse-u8-list->bytevector rlist))))
 
 (define (bytevector->reverse-u8-list bv)
     (let loop ([k 0] [acc '()])
@@ -503,8 +396,6 @@
              [k 0]         ; number of digits within current octet
              [seen-::? #f] ; have we encountered the :: separator already?
              [acc acc])
-    #;(display (format "Octet: ~s, k: ~s, seen-::? ~s, acc ~s\n"
-                     octet k seen-::? acc))
     (if (fx>? octet 8)
         (error who "char elicited more than 8 IPv6 address octets" (car acc) (last-port-position port))
         (let ([curr (get-char port)])

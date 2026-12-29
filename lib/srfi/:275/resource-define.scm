@@ -3,16 +3,17 @@
 ;;; SPDX-License-Identifier: MIT
 #!r6rs
 
-(define-syntax (define-resource-identifier stx)
-  (define format-id
-    (lambda (tid fmt . args)
-      (datum->syntax tid
-                     (string->symbol
-                      (apply format fmt (map syntax->datum args))))))
-  (define (upcase-type tid typ)
-    (let ([lower (symbol->string (syntax->datum typ))])
-      (datum->syntax tid
-                     (string->symbol (string-upcase lower)))))
+(define-syntax define-resource-identifier
+  (lambda (stx)
+    (define format-id
+      (lambda (tid fmt . args)
+        (datum->syntax tid
+                       (string->symbol
+                        (apply format fmt (map syntax->datum args))))))
+    (define (upcase-type tid typ)
+      (let ([lower (symbol->string (syntax->datum typ))])
+        (datum->syntax tid
+                       (string->symbol (string-upcase lower)))))
   (syntax-case stx ()
     [(ka rfc typ octetsr kons)
      (with-syntax ([upcased (upcase-type #'ka #'typ)]
@@ -449,14 +450,11 @@
               Recursive descent body
            |#
            (define (consume-scheme port ini slots stop-on who abs?)
-             #;(display "consume scheme\n")
              (let loop ([acc `(,(char->integer ini))])
                (let ([curr (get-char port)])
                  (cond
                   [(stop-here? stop-on curr)
-                   (let ([path #;(make-raw-relative-path ;
-                                   `(,(reverse-list->u16vector acc)))
-                               (finalise-path make-raw-relative-path '() acc)])
+                   (let ([path (finalise-path make-raw-relative-path '() acc)])
                      (with-eof port stop-on (set-ident-path! slots path)))]
                   [(char=? curr #\:)
                    (set-ident-raw-scheme! slots (reverse-list->u16vector acc))
@@ -496,7 +494,6 @@
                           curr (last-port-position port))]))))
 
            (define (consume-authority port slots stop-on who abs?)
-             #;(display "consume authority\n")
              (let ([curr (get-char port)])
                (cond [(stop-here? stop-on curr)
                       (with-eof port stop-on
@@ -535,7 +532,6 @@
                              curr (last-port-position port))])))
 
            (define (consume-user port start acc slots stop-on who abs?)
-             #;(display "consume user\n")
              (let loop ([acc acc])
                (let ([curr (get-char port)])
                  (cond [(stop-here? stop-on curr)
@@ -567,7 +563,6 @@
                         (error who "char cannot be contained within user or host" curr (last-port-position port))]))))
 
            (define (consume-host port slots stop-on who abs?)
-             #;(display "consume host\n")
              (let ([fwd (lookahead-char port)])
                (cond
                 [(stop-here? stop-on fwd)
@@ -598,7 +593,6 @@
                  (consume-host/rest port '() slots stop-on who abs?)])))
 
            (define (consume-host/rest port prev slots stop-on who abs?)
-             #;(display "consume host/rest\n")
              (let loop ([acc prev])
                (let ([curr (get-char port)])
                  (cond [(stop-here? stop-on curr)
@@ -627,7 +621,6 @@
                                curr (last-port-position port))]))))
 
            (define (consume-port port slots stop-on who abs?)
-             #;(display "consume port\n")
              (let loop ([acc '()])
                (let ([curr (get-char port)])
                  (cond [(stop-here? stop-on curr)
@@ -651,7 +644,6 @@
                                curr (last-port-position port))]))))
 
            (define (consume-path/noscheme port rseg-lead slots stop-on who abs?)
-             #;(display "consume path-noscheme\n")
              (let loop ([rsegment rseg-lead] [acc '()])
                (let ([curr (get-char port)])
                  (cond
@@ -689,7 +681,6 @@
                           curr (last-port-position port))]))))
 
            (define (consume-path/rootless port ini slots stop-on who abs?)
-             #;(display "consume path-rootless\n")
              (cond [(stop-here? stop-on ini)
                     (with-eof port stop-on
                              (set-ident-path! slots
@@ -712,15 +703,12 @@
                            ini (last-port-position port))]))
 
            (define (consume-path/abempty port slots stop-on who abs?)
-             #;(display "consume path-abempty\n")
              (consume-segments port '() '() make-raw-absolute-path slots stop-on who abs?))
 
            (define (consume-path/absolute port ini slots stop-on who abs?)
-             #;(display "consume path-absolute\n")
              (consume-segments port ini '() make-raw-absolute-path slots stop-on who abs?))
 
            (define (consume-segments port rseg-lead complete mkpath slots stop-on who abs?)
-             #;(display "common consume-segments\n")
              (let loop ([rsegment rseg-lead] [acc complete])
                (let ([curr (get-char port)])
                  (cond [(stop-here? stop-on curr)
@@ -749,7 +737,6 @@
                                curr (last-port-position port))]))))
 
            (define (consume-query port slots stop-on who abs?)
-             #;(display "consume-query\n")
              (let loop ([acc '()])
                (let ([curr (get-char port)])
                  (cond [(stop-here? stop-on curr)
@@ -773,7 +760,6 @@
                                curr (last-port-position port))]))))
 
            (define (consume-fragment port slots stop-on who abs?)
-             #;(display "consume-fragment\n")
              (let loop ([acc '()])
                (let ([curr (get-char port)])
                  (cond [(stop-here? stop-on curr)
@@ -825,11 +811,6 @@
                  (let ([last-segment (reverse-list->u16vector last-rseg)])
                    (mkpath
                     (reverse (cons last-segment rlist))))))
-
-           #;(define (finalise-path mkpath rlist last-rseg)
-             (let ([last-segment (reverse-list->u16vector last-rseg)])
-               (mkpath
-                (reverse (cons last-segment rlist)))))
 
            #|
               Path segment getters and setters
@@ -996,6 +977,5 @@
                     (list->relative-path (get-reencoded path) #f)]
                    [else
                     (assertion-violation 'filter-path "not a path object" path)]))
-
            ;;;
-           ))])); syntax-case
+           ))]))); syntax-case
