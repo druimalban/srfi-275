@@ -81,7 +81,7 @@
           encode-string decode-string
           user-settable? host-settable? port-settable?
           path-settable?)
-  (import (only (guile) include list-set!)
+  (import (only (guile) include list-set! open-output-string get-output-string)
           (rnrs (6))
           (rnrs mutable-pairs (6))
           (only (rename (srfi srfi-1)
@@ -155,6 +155,7 @@
 
   (include ":275/char-sets.scm")
 
+  (include ":275/srfi-281-shim.scm")
   (include ":275/internal-utils.scm")
 
   (include ":275/path-internals.scm")

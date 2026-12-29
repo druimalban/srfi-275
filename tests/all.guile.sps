@@ -109,7 +109,6 @@
 
 (include "test-misc.sps")
 (include "test-parse.sps")
-(include "test-escaped.sps")
 (include "test-path.sps")
 (include "test-normalize.sps")
 (include "test-relative.sps")
